@@ -27,7 +27,7 @@ impl App {
                         "No partition table, but an existing {fs} filesystem was found."
                     )),
                     Ok(None) => None,
-                    Err(e) => Some(format!("Cannot check for existing data: {e}")),
+                    Err(e) => Some(format!("No partition table found.\nThere could be an existing filesystem, but ptpart failed:\n{e}")),
                 }
             })
             .collect();

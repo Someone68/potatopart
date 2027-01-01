@@ -1,7 +1,4 @@
-use crate::{
-    app::App,
-    segs::{Segment, segments},
-};
+use crate::{app::App, segs::Segment};
 use livedisk::{Partition, PhysicalDisk};
 use ratatui::{
     Frame,
@@ -70,17 +67,19 @@ impl App {
             return;
         }
 
-        let segs = segments(disk);
+        let segs = crate::segs::segments(&disk.partitions, disk.size_bytes);
         if segs.is_empty() {
             frame.render_widget(
                 Paragraph::new("No partitions or existing filesystem(s) found.")
                     .block(panel("Partitions")),
                 area,
             );
+            return;
         }
 
         let header =
             Row::new(["Name", "Size", "Filesystem", "Mountpoints"]).style(Style::new().bold());
+
         let rows: Vec<_> = segs
             .into_iter()
             .map(|seg| match seg {
