@@ -2,6 +2,8 @@ use crate::app::App;
 use color_eyre::Result;
 
 mod app;
+mod probe;
+mod segs;
 mod ui;
 
 fn main() -> Result<()> {

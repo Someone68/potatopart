@@ -3,20 +3,40 @@ use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind};
 use livedisk::PhysicalDisk;
 use ratatui::{DefaultTerminal, widgets::TableState};
 
+use crate::probe;
+
 #[derive(Debug)]
 pub struct App {
     exit: bool,
     pub(crate) disks: Vec<PhysicalDisk>,
     pub(crate) disk_state: TableState,
+    pub(crate) disk_notes: Vec<Option<String>>,
 }
 
 impl App {
     pub(crate) fn new() -> Self {
         let disks: Vec<PhysicalDisk> = livedisk::enumerate().expect("failed to find disks");
+        let disk_notes = disks
+            .iter()
+            .map(|disk| {
+                if !disk.partitions.is_empty() {
+                    return None;
+                }
+                match probe::whole_disk_fs(&disk.device_path) {
+                    Ok(Some(fs)) => Some(format!(
+                        "No partition table, but an existing {fs} filesystem was found."
+                    )),
+                    Ok(None) => None,
+                    Err(e) => Some(format!("Cannot check for existing data: {e}")),
+                }
+            })
+            .collect();
+
         Self {
             exit: false,
             disks,
             disk_state: TableState::default().with_selected(0),
+            disk_notes,
         }
     }
 
@@ -43,6 +63,10 @@ impl App {
             _ => {}
         }
         Ok(())
+    }
+
+    pub(crate) fn selected_disk(&self) -> Option<&PhysicalDisk> {
+        self.disks.get(self.disk_state.selected()?)
     }
 
     fn exit(&mut self) {

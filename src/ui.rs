@@ -1,5 +1,8 @@
-use crate::app::App;
-use livedisk::PhysicalDisk;
+use crate::{
+    app::App,
+    segs::{Segment, segments},
+};
+use livedisk::{Partition, PhysicalDisk};
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
@@ -24,7 +27,7 @@ impl App {
 
         frame.render_widget(panel("ptpart"), header);
         self.render_disksel(frame, disksel);
-        frame.render_widget(panel("Partitions"), partsel);
+        self.render_partsel(frame, partsel);
         frame.render_widget(panel("Actions"), actions);
         frame.render_widget(Paragraph::new("q quit"), footer);
     }
@@ -48,6 +51,65 @@ impl App {
 
         frame.render_stateful_widget(table.block(panel("Disks")), area, &mut self.disk_state);
     }
+
+    fn render_partsel(&self, frame: &mut Frame, area: Rect) {
+        let Some(disk) = self.selected_disk() else {
+            frame.render_widget(
+                Paragraph::new("No disk selected").block(panel("Partitions")),
+                area,
+            );
+            return;
+        };
+
+        let note = self
+            .disk_state
+            .selected()
+            .and_then(|i| self.disk_notes.get(i)?.as_deref());
+        if let Some(note) = note {
+            frame.render_widget(Paragraph::new(note).block(panel("Partitions")), area);
+            return;
+        }
+
+        let segs = segments(disk);
+        if segs.is_empty() {
+            frame.render_widget(
+                Paragraph::new("No partitions or existing filesystem(s) found.")
+                    .block(panel("Partitions")),
+                area,
+            );
+        }
+
+        let header =
+            Row::new(["Name", "Size", "Filesystem", "Mountpoints"]).style(Style::new().bold());
+        let rows: Vec<_> = segs
+            .into_iter()
+            .map(|seg| match seg {
+                Segment::Partition(p) => get_partition_row(p),
+                Segment::Free { size, .. } => Row::new([
+                    String::from("FREE SPACE"),
+                    livedisk::human_size(size),
+                    String::from("-"),
+                    String::from("-"),
+                ])
+                .style(Color::Green),
+            })
+            .collect();
+
+        let widths = [
+            Constraint::Fill(1),
+            Constraint::Length(12),
+            Constraint::Length(12),
+            Constraint::Fill(2),
+        ];
+
+        let table = Table::new(rows, widths)
+            .header(header)
+            .column_spacing(2)
+            .style(Color::White)
+            .block(panel("Partitions"));
+
+        frame.render_widget(table, area);
+    }
 }
 
 fn get_disk_row(disk: &PhysicalDisk) -> Row<'_> {
@@ -59,6 +121,15 @@ fn get_disk_row(disk: &PhysicalDisk) -> Row<'_> {
             true => String::from("Yes"),
             false => String::from("No"),
         },
+    ])
+}
+
+fn get_partition_row(part: &Partition) -> Row<'_> {
+    Row::new([
+        part.name.clone(),
+        livedisk::human_size(part.size_bytes),
+        part.filesystem.clone().unwrap_or("-".into()),
+        part.mount_point.clone().unwrap_or("-".into()),
     ])
 }
 
