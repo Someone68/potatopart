@@ -1105,6 +1105,7 @@ dependencies = [
  "color-eyre",
  "crossterm",
  "gpt",
+ "libc",
  "livedisk-core",
  "ratatui",
  "uuid",
